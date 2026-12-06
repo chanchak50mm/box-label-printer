@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="箱頭紙列印" />
+  <title>箱頭紙 / 袋頭紙生成器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background-color: #f3f4f6;
+      color: #111827;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .controls {
+      background: #ffffff;
+      padding: 20px;
+      border-bottom: 1px solid #e5e7eb;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .controls-inner {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .header-row h1 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 15px;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+
+    .btn-print {
+      background: #111827;
+      color: #ffffff;
+    }
+
+    .btn-print:hover {
+      background: #374151;
+    }
+
+    .btn-clear {
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .btn-clear:hover {
+      background: #d1d5db;
+    }
+
+    .grid-inputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #4b5563;
+    }
+
+    .field input,
+    .field select {
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 16px;
+      background: #fff;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: #111827;
+    }
+
+    .sub-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px dashed #e5e7eb;
+    }
+
+    .inline-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #4b5563;
+    }
+
+    .inline-field select,
+    .inline-field input[type="number"] {
+      padding: 6px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+
+    .inline-field input[type="number"] {
+      width: 75px;
+    }
+
+    .hint {
+      width: 100%;
+      font-size: 12px;
+      font-weight: 500;
+      color: #6b7280;
+    }
+
+    .preview-container {
+      flex: 1;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .paper {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    body.layout-half .paper {
+      max-width: 630px;
+      gap: 0;
+      background: #ffffff;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 891px;
+      aspect-ratio: 297 / 210;
+      background: #ffffff;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      align-items: center;
+      text-align: center;
+      padding: 4% 5%;
+      color: #111111;
+      overflow: hidden;
+      container-type: size;
+      position: relative;
+    }
+
+    body.layout-half .sheet {
+      max-width: none;
+      aspect-ratio: 210 / 148.5;
+      box-shadow: none;
+    }
+
+    body.layout-half .sheet:first-child::after {
+      content: "";
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      bottom: 0;
+      border-bottom: 1px dashed #9ca3af;
+    }
+
+    .line-text {
+      width: 100%;
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+      word-break: break-word;
+    }
+
+    .line-1 { font-size: calc(42px * var(--scale, 1)); font-size: calc(16cqh * var(--scale, 1)); }
+    .line-2 { font-size: calc(50px * var(--scale, 1)); font-size: calc(19cqh * var(--scale, 1)); }
+    .line-3 { font-size: calc(42px * var(--scale, 1)); font-size: calc(16cqh * var(--scale, 1)); }
+    .line-4 { font-size: calc(34px * var(--scale, 1)); font-size: calc(13cqh * var(--scale, 1)); }
+
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+
+    @media print {
+      .controls {
+        display: none !important;
+      }
+
+      .preview-container {
+        padding: 0;
+        gap: 0;
+        display: block;
+        max-width: none;
+        width: auto;
+        margin: 0;
+      }
+
+      .paper {
+        width: auto;
+        max-width: none;
+        gap: 0;
+        box-shadow: none;
+        background: transparent;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .paper:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .sheet {
+        box-shadow: none;
+        max-width: none;
+        padding: 8mm 12mm;
+      }
+
+      body.layout-full .sheet {
+        width: 297mm;
+        height: 210mm;
+      }
+
+      body.layout-half .paper {
+        width: 210mm;
+      }
+
+      body.layout-half .sheet {
+        width: 210mm;
+        height: 148.5mm;
+      }
+    }
+  </style>
+  <style id="print-page-style">
+    @page { size: A4 landscape; margin: 0; }
+  </style>
+</head>
+<body class="layout-full">
+
+  <div class="controls">
+    <div class="controls-inner">
+      <div class="header-row">
+        <h1>箱頭紙 / 袋頭紙生成器</h1>
+        <div class="btn-group">
+          <button type="button" class="btn-clear" onclick="clearInputs()">清空內容</button>
+          <button type="button" class="btn-print" onclick="window.print()">列印箱頭紙</button>
+        </div>
+      </div>
+
+      <div class="grid-inputs">
+        <div class="field">
+          <label>第 1 行（品牌 / 客戶名稱）</label>
+          <input type="text" id="line1" value="Lancôme" placeholder="例如：Lancôme" oninput="renderSheets()" />
+        </div>
+        <div class="field">
+          <label>第 2 行（貨品 / 活動名稱）</label>
+          <input type="text" id="line2" value="EOY CARD" placeholder="例如：EOY CARD" oninput="renderSheets()" />
+        </div>
+        <div class="field">
+          <label>第 3 行（地點 / 分店）</label>
+          <input type="text" id="line3" value="LANGHAM PLACE" placeholder="例如：LANGHAM PLACE" oninput="renderSheets()" />
+        </div>
+      </div>
+
+      <div class="sub-controls">
+        <div class="inline-field">
+          <label for="layout">格式：</label>
+          <select id="layout" onchange="updateLayout()">
+            <option value="full" selected>全頁 A4 橫向（一張紙一張）</option>
+            <option value="half">半頁兩張（橫向，一張 A4 印兩張）</option>
+          </select>
+        </div>
+
+        <div class="inline-field">
+          <label for="unit">單位：</label>
+          <select id="unit" onchange="renderSheets()">
+            <option value="Bag" selected>Bag</option>
+            <option value="Box">Box</option>
+            <option value="袋">袋</option>
+            <option value="箱">箱</option>
+          </select>
+        </div>
+
+        <div class="inline-field">
+          <label for="total">總數量（自動跳號）：</label>
+          <input type="number" id="total" value="1" min="1" max="100" oninput="renderSheets()" />
+        </div>
+
+        <div class="inline-field">
+          <label for="scale">字體大小：</label>
+          <input type="range" id="scale" min="0.7" max="2" step="0.05" value="1" oninput="updateScale()" />
+          <span id="scaleLabel">100%</span>
+        </div>
+
+        <p class="hint" id="layoutHint">而家係全頁模式：一張 A4 橫向印一張，字體可以調到 200%，用盡紙面。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="preview-container" id="preview"></div>
+
+  <script>
+    function currentLayout() {
+      return document.getElementById('layout').value;
+    }
+
+    function setPrintPageSize() {
+      const style = document.getElementById('print-page-style');
+      const size = currentLayout() === 'half' ? 'A4 portrait' : 'A4 landscape';
+      style.textContent = '@page { size: ' + size + '; margin: 0; }';
+    }
+
+    function updateLayout() {
+      const layout = currentLayout();
+      document.body.classList.toggle('layout-full', layout === 'full');
+      document.body.classList.toggle('layout-half', layout === 'half');
+      const hint = document.getElementById('layoutHint');
+      if (layout === 'half') {
+        hint.textContent = '而家係半頁模式：一張 A4 直向紙印兩張橫向箱頭紙，列印後沿虛線對半裁開。';
+        const total = document.getElementById('total');
+        if (parseInt(total.value, 10) === 1) total.value = 2;
+      } else {
+        hint.textContent = '而家係全頁模式：一張 A4 橫向印一張，字體可以調到 200%，用盡紙面。';
+      }
+      setPrintPageSize();
+      renderSheets();
+    }
+
+    function updateScale() {
+      const val = document.getElementById('scale').value;
+      document.documentElement.style.setProperty('--scale', val);
+      document.getElementById('scaleLabel').textContent = Math.round(val * 100) + '%';
+    }
+
+    function clearInputs() {
+      document.getElementById('line1').value = '';
+      document.getElementById('line2').value = '';
+      document.getElementById('line3').value = '';
+      document.getElementById('total').value = currentLayout() === 'half' ? 2 : 1;
+      renderSheets();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """);
+    }
+
+    function renderSheets() {
+      const l1 = document.getElementById('line1').value.trim();
+      const l2 = document.getElementById('line2').value.trim();
+      const l3 = document.getElementById('line3').value.trim();
+      const unit = document.getElementById('unit').value;
+      const layout = currentLayout();
+      let total = parseInt(document.getElementById('total').value, 10);
+
+      if (isNaN(total) || total < 1) total = 1;
+      if (total > 100) total = 100;
+
+      const preview = document.getElementById('preview');
+      const perPage = layout === 'half' ? 2 : 1;
+      let html = '';
+
+      for (let i = 1; i <= total; i++) {
+        if ((i - 1) % perPage === 0) html += '<div class="paper">';
+        html += '<div class="sheet">';
+        if (l1) html += '<div class="line-text line-1">' + escapeHtml(l1) + '</div>';
+        if (l2) html += '<div class="line-text line-2">' + escapeHtml(l2) + '</div>';
+        if (l3) html += '<div class="line-text line-3">' + escapeHtml(l3) + '</div>';
+        html += '<div class="line-text line-4">' + escapeHtml(unit) + ' &nbsp;' + i + ' &nbsp;/ &nbsp;' + total + '</div>';
+        html += '</div>';
+        if (i % perPage === 0 || i === total) html += '</div>';
+      }
+
+      preview.innerHTML = html;
+    }
+
+    updateScale();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('layout') === 'half') {
+      document.getElementById('layout').value = 'half';
+      updateLayout();
+    } else {
+      setPrintPageSize();
+      renderSheets();
+    }
+  </script>
+</body>
+</html>
